@@ -1,0 +1,114 @@
+{
+  "trained_at": "2026-12-30T20:15:24+00:00",
+  "data_source": "give-me-some-credit (Kaggle)",
+  "n_rows": 150000,
+  "default_rate": 0.0668,
+  "features": [
+    "utilization",
+    "age",
+    "late_30_59",
+    "debt_ratio",
+    "monthly_income",
+    "open_credit_lines",
+    "late_90",
+    "real_estate_loans",
+    "late_60_89",
+    "dependents",
+    "income_missing",
+    "total_late"
+  ],
+  "threshold": 0.1933,
+  "best_iteration": 157,
+  "scale_pos_weight": 13.96,
+  "metrics": {
+    "logistic_regression_baseline": {
+      "roc_auc": 0.859,
+      "pr_auc": 0.3806,
+      "brier": 0.146,
+      "threshold": 0.7067,
+      "precision": 0.371,
+      "recall": 0.5207,
+      "f1": 0.4333,
+      "confusion_matrix": {
+        "tn": 26225,
+        "fp": 1770,
+        "fn": 961,
+        "tp": 1044
+      }
+    },
+    "xgboost_uncalibrated": {
+      "roc_auc": 0.8689,
+      "pr_auc": 0.4052,
+      "brier": 0.1404
+    },
+    "xgboost_calibrated": {
+      "roc_auc": 0.8689,
+      "pr_auc": 0.4052,
+      "brier": 0.0487,
+      "threshold": 0.1933,
+      "precision": 0.3887,
+      "recall": 0.5277,
+      "f1": 0.4476,
+      "confusion_matrix": {
+        "tn": 26331,
+        "fp": 1664,
+        "fn": 947,
+        "tp": 1058
+      }
+    }
+  },
+  "shap_mean_abs_importance": [
+    [
+      "utilization",
+      0.746999979019165
+    ],
+    [
+      "total_late",
+      0.6844000220298767
+    ],
+    [
+      "age",
+      0.23190000653266907
+    ],
+    [
+      "monthly_income",
+      0.148499995470047
+    ],
+    [
+      "open_credit_lines",
+      0.14509999752044678
+    ],
+    [
+      "debt_ratio",
+      0.13770000636577606
+    ],
+    [
+      "real_estate_loans",
+      0.13269999623298645
+    ],
+    [
+      "late_90",
+      0.13249999284744263
+    ],
+    [
+      "late_60_89",
+      0.0575999990105629
+    ],
+    [
+      "dependents",
+      0.023600000888109207
+    ],
+    [
+      "late_30_59",
+      0.021199999377131462
+    ],
+    [
+      "income_missing",
+      0.0013000000035390258
+    ]
+  ],
+  "versions": {
+    "python": "3.13.14",
+    "xgboost": "3.5.0"
+  }
+}

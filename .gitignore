@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+data/cs-training.csv
+data/cs-test.csv
+.DS_Store

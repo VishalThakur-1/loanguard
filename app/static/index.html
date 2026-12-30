@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LoanGuard</title>
+<style>
+:root{--bg:#f4f5fb;--card:#fff;--tx:#1b2033;--mu:#687089;--ln:#e2e5f0;--ac:#5b4be7;--lo:#16935a;--mid:#d18200;--hi:#d03a3a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1120;--card:#191c30;--tx:#e9ebf5;--mu:#9aa1bd;--ln:#2b2f4a;--ac:#8b7dff;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:24px 16px}h1{margin:0}h3{margin:0 0 12px}small,.mu{color:var(--mu)}
+button{border:1px solid var(--ln);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:99px;cursor:pointer;margin:0 6px 6px 0}
+button.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:16px;padding:18px;margin-bottom:16px}
+label{display:block;margin-bottom:14px}label b{float:right;color:var(--ac)}input{width:100%;accent-color:var(--ac)}label small{display:block}
+#gauge{width:190px;height:190px;border-radius:50%;margin:auto;display:grid;place-items:center;transition:.3s}
+#gauge div{width:146px;height:146px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center;font-size:2rem;font-weight:700}
+#gauge span{font-size:.8rem;text-transform:uppercase}
+.bar{height:10px;border-radius:9px;background:var(--ac);transition:width .3s}.row{margin-bottom:10px}
+svg{width:100%;overflow:visible}table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--ln);text-align:left}
+.scroll{overflow-x:auto}[hidden]{display:none}
+</style></head><body><main>
+<h1>🛡️ LoanGuard</h1><p class="mu">Move the sliders to see how default risk changes, and why.</p>
+<nav><button class="on" data-t="score">Risk checker</button><button data-t="model">Model performance</button><button data-t="hist">History</button></nav>
+
+<section id="score">
+<div>Try a profile: <button data-p="safe">Safe borrower</button><button data-p="avg">Average</button><button data-p="risky">Risky borrower</button></div>
+<div class="cols"><form class="card" id="form"></form>
+<div><div class="card"><div id="gauge"><div></div></div><p id="verdict" style="text-align:center"></p><center><button id="save">Save to history</button></center></div>
+<div class="card"><h3>Why this score?</h3><div id="why"></div></div>
+<div class="card"><h3>What if credit usage changes?</h3><div id="whatif"></div><small>Other inputs stay the same. 0% to 150% usage.</small></div></div></div></section>
+
+<section id="model" hidden><div class="card scroll"><h3>Test set results</h3><table id="mt"></table></div><div class="card"><h3>What matters most overall</h3><div id="imp"></div></div></section>
+
+<section id="hist" hidden><div class="card scroll"><button id="csv">Download CSV</button><table id="ht"></table></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s), all=s=>document.querySelectorAll(s), pct=v=>(v*100).toFixed(1)+"%";
+// name, label, min, max, step, help
+const F=[["utilization","Credit usage",0,1.5,.01,"Balance ÷ limit. 0.30 means 30% used."],
+["age","Age",18,90,1,"Applicant's age in years."],
+["monthly_income","Monthly income",0,20000,100,"Gross income per month, in dataset currency (USD)."],
+["debt_ratio","Debt ratio",0,2,.01,"Monthly debt payments ÷ monthly income."],
+["open_credit_lines","Open loans / cards",0,30,1,"Active loans and credit lines."],
+["real_estate_loans","Property loans",0,6,1,"Mortgages and home-equity loans."],
+["late_30_59","Late 30–59 days",0,10,1,"Times in the last 2 years."],
+["late_60_89","Late 60–89 days",0,10,1,"Times in the last 2 years."],
+["late_90","Late 90+ days",0,10,1,"Times a payment was badly overdue."],
+["dependents","Dependents",0,8,1,"Family members who rely on the applicant."]];
+const P={safe:[.1,52,9000,.2,7,1,0,0,0,1],avg:[.45,42,5000,.4,8,1,0,0,0,1],risky:[.95,27,2200,.8,5,0,3,2,2,3]};
+$("#form").innerHTML="<h3>Applicant details</h3>"+F.map(([n,l,a,z,s,h])=>`<label>${l}<b id="v_${n}"></b><input type="range" name="${n}" min="${a}" max="${z}" step="${s}"><small>${h}</small></label>`).join("");
+const inputs=()=>Object.fromEntries(F.map(([n])=>[n,+$(`[name=${n}]`).value]));
+const post=async d=>{const r=await fetch("/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});if(!r.ok)throw Error("Server error "+r.status);return r.json()};
+let last,timer,seq=0,hist=[];
+async function update(){
+  const id=++seq, d=inputs(); F.forEach(([n])=>$("#v_"+n).textContent=d[n]);
+  try{
+    const xs=[0,.15,.3,.45,.6,.75,.9,1.05,1.2,1.35,1.5];
+    const [r,...w]=await Promise.all([post(d),...xs.map(u=>post({...d,utilization:u}))]);
+    if(id!==seq)return;                       // ignore stale replies
+    last={...d,...r};
+    const c=`var(--${{low:"lo",medium:"mid",high:"hi"}[r.risk_band]})`;
+    $("#gauge").style.background=`conic-gradient(${c} ${r.default_probability*360}deg,var(--ln) 0)`;
+    $("#gauge div").innerHTML=`${pct(r.default_probability)}<span style="color:${c}">${r.risk_band} risk</span>`;
+    $("#verdict").textContent=r.flagged_high_risk?"Flagged for manual review":"Below the review threshold";
+    const m=Math.max(...r.top_factors.map(f=>Math.abs(f.contribution)))||1;
+    $("#why").innerHTML=r.top_factors.map(f=>`<div class="row">${f.feature} <small>${f.effect}</small><div class="bar" style="width:${Math.abs(f.contribution)/m*100}%;background:var(--${f.contribution>0?"hi":"lo"})"></div></div>`).join("");
+    const ys=w.map(x=>x.default_probability), top=Math.max(...ys)*1.1||1, X=u=>u/1.5*300, Y=v=>100-v/top*100;
+    $("#whatif").innerHTML=`<svg viewBox="0 -14 300 118"><polyline fill="none" stroke="var(--ac)" stroke-width="3" points="${xs.map((u,i)=>X(u)+","+Y(ys[i])).join(" ")}"/><circle r="5" fill="var(--hi)" cx="${X(d.utilization)}" cy="${Y(r.default_probability)}"/><line x2="300" y1="100" y2="100" stroke="var(--ln)"/><text x="0" y="-4" font-size="10" fill="var(--mu)">max ${pct(Math.max(...ys))}</text></svg>`;
+  }catch(e){$("#verdict").textContent=e.message}
+}
+function preset(k){F.forEach(([n],i)=>$(`[name=${n}]`).value=P[k][i]);update()}
+$("#form").oninput=()=>{const d=inputs();F.forEach(([n])=>$("#v_"+n).textContent=d[n]);clearTimeout(timer);timer=setTimeout(update,200)};
+all("[data-p]").forEach(b=>b.onclick=()=>preset(b.dataset.p));
+all("[data-t]").forEach(b=>b.onclick=()=>all("[data-t]").forEach(x=>{x.classList.toggle("on",x===b);$("#"+x.dataset.t).hidden=x!==b}));
+const cols=["age","monthly_income","utilization","late_90","default_probability","risk_band"];
+function drawHist(){$("#ht").innerHTML="<tr>"+cols.map(c=>`<th>${c.replace(/_/g," ")}</th>`).join("")+"</tr>"+hist.map(h=>"<tr>"+cols.map(c=>`<td>${h[c]}</td>`).join("")+"</tr>").join("")}
+$("#save").onclick=()=>{if(!last)return;hist.unshift(last);drawHist();$("#verdict").textContent="Saved to history"};
+$("#csv").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([[cols,...hist.map(h=>cols.map(c=>h[c]))].join("\n")],{type:"text/csv"}));a.download="history.csv";a.click()};
+fetch("/model-info").then(r=>r.json()).then(m=>{
+  const k=["roc_auc","pr_auc","precision","recall","f1"];
+  $("#mt").innerHTML="<tr><th>Model</th>"+k.map(x=>`<th>${x}</th>`).join("")+"</tr>"+["logistic_regression_baseline","xgboost_calibrated"].map(n=>`<tr><td>${n.replace(/_/g," ")}</td>${k.map(x=>`<td>${m.metrics[n][x]}</td>`).join("")}</tr>`).join("");
+  const imp=m.shap_mean_abs_importance.slice(0,8);
+  $("#imp").innerHTML=imp.map(([n,v])=>`<div class="row">${n.replace(/_/g," ")}<div class="bar" style="width:${v/imp[0][1]*100}%"></div></div>`).join("");
+});
+drawHist();preset("avg");
+</script></body></html>
